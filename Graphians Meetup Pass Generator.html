@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Graphians Meetup Pass Generator</title>
+<style>
+:root{--bg:#f6f4ee;--surface:#fff;--ink:#1b2150;--muted:#5d6385;--line:#d9d6ca;--accent:#e8b923;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12152e;--surface:#1b2050;--ink:#eef0ff;--muted:#a3a9d4;--line:#343a78}}
+:root[data-theme="dark"]{--bg:#12152e;--surface:#1b2050;--ink:#eef0ff;--muted:#a3a9d4;--line:#343a78}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,'Times New Roman',serif}
+main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 26px;max-width:60ch}
+.grid{display:grid;grid-template-columns:1fr 330px;gap:22px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 12px}
+label{display:block;font-size:14px;color:var(--muted);margin:10px 0 3px}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px}
+input[type=color]{padding:2px;height:40px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{font:inherit;font-weight:700;border:0;border-radius:6px;padding:11px 18px;cursor:pointer;background:var(--ink);color:var(--bg)}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:400}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:22px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop.on{border-color:var(--accent);background:var(--bg)}
+#msg{margin:10px 0 0;font-size:14px;color:var(--muted);min-height:20px}
+.pass{width:100%;aspect-ratio:35/45;max-width:300px;margin:0 auto;border-radius:10px;overflow:hidden;background:#fff;color:#111;border:1px solid var(--line);display:flex;flex-direction:column;font-family:Helvetica,Arial,sans-serif}
+.pass .top{background:#000;padding:9% 7% 8%}
+.pass .top img{width:100%;display:block}
+.pass .bar{height:7px;background:var(--band)}
+.pass .body{padding:8% 7% 7%;flex:1;display:flex;flex-direction:column}
+.pass .tag{font-size:11px;color:#777;letter-spacing:.14em}
+.pass .nm{font-size:24px;font-weight:700;line-height:1.12;margin:6px 0 8px}
+.pass .meta{font-size:13px;color:#333;line-height:1.5}
+.pass .foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:auto;border-top:1px solid #ddd;padding-top:12px}
+.pass .foot small{font-size:10px;color:#666;line-height:1.5}
+.pass .foot b{color:#000;font-size:13px}
+#qr{width:70px;height:70px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Graphians meetup pass generator</h1>
+<p class="sub">Upload your alumni list, set the event details, and download a print-ready PDF in passport size (35 × 45 mm), 30 passes per A4 page.</p>
+<div class="grid">
+<div>
+<section>
+<h2>1. Alumni list</h2>
+<div class="drop" id="drop" tabindex="0">Drop a CSV or Excel file here, or click to choose<input id="file" type="file" accept=".csv,.xlsx,.xls" hidden></div>
+<div class="btns"><button class="alt" id="sample">Download sample CSV</button></div>
+<div id="msg" role="status">No file loaded yet.</div>
+<div id="map" hidden>
+<div class="row">
+<div><label for="cName">Name column</label><select id="cName"></select></div>
+<div><label for="cBatch">Batch / year column</label><select id="cBatch"></select></div>
+<div><label for="cDept">Department column</label><select id="cDept"></select></div>
+<div><label for="cMail">Email column</label><select id="cMail"></select></div>
+</div>
+</div>
+</section>
+<section>
+<h2>2. Event details</h2>
+<div class="row">
+<div><label for="evDate">Date and time</label><input id="evDate" value="Sat, 20 Dec 2026, 5:00 PM"></div>
+<div><label for="evVenue">Venue</label><input id="evVenue" value="Haldwani"></div>
+<div><label for="idPre">Pass ID prefix</label><input id="idPre" value="GRA"></div>
+<div><label for="band">Accent colour</label><input id="band" type="color" value="#e8b923"></div>
+</div>
+</section>
+<section>
+<h2>3. Generate</h2>
+<div class="btns"><button id="gen" disabled>Download PDF</button></div>
+<div id="msg2" style="font-size:14px;color:var(--muted);margin-top:8px"></div>
+</section>
+</div>
+<aside>
+<section>
+<h2>Preview</h2>
+<div class="pass" id="pv" style="--band:#e8b923">
+<div class="top"><img alt="Graphian's Meetup 2026" src="data:image/png;base64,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"></div>
+<div class="bar"></div>
+<div class="body">
+<div class="tag">ALUMNI PASS</div>
+<div class="nm" id="pvNm">Your Name</div>
+<div class="meta" id="pvMeta"></div>
+<div class="foot"><small id="pvId"></small><div id="qr"></div></div>
+</div>
+</div>
+</section>
+</aside>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let rows=[],cols=[];
+const sels={name:$('cName'),batch:$('cBatch'),dept:$('cDept'),mail:$('cMail')};
+const guess={name:/name/i,batch:/batch|year|pass/i,dept:/dep|branch|course|stream/i,mail:/mail/i};
+
+function msg(t){$('msg').textContent=t}
+function qrMatrix(text){const q=qrcode(0,'M');q.addData(text);q.make();return q}
+function passId(i){return ($('idPre').value.trim()||'GRA')+'-'+String(i+1).padStart(4,'0')}
+function val(r,k){const c=sels[k].value;return c?String(r[c]??'').trim():''}
+
+function load(list){
+  rows=list.filter(r=>Object.values(r).some(v=>String(v).trim()));
+  cols=rows.length?Object.keys(rows[0]):[];
+  if(!rows.length){msg('The file has no rows. Check that the first row holds column headings.');return}
+  for(const k in sels){
+    sels[k].innerHTML='<option value="">(none)</option>'+cols.map(c=>`<option>${c.replace(/</g,'&lt;')}</option>`).join('');
+    sels[k].value=cols.find(c=>guess[k].test(c))||'';
+    sels[k].onchange=preview;
+  }
+  $('map').hidden=false;$('gen').disabled=false;
+  msg(rows.length+' alumni loaded. Check the column matches below.');
+  preview();
+}
+function preview(){
+  const r=rows[0]||{},i=0;
+  $('pv').style.setProperty('--band',$('band').value);
+  $('pvNm').textContent=rows.length?(val(r,'name')||'(no name)'):'Your Name';
+  $('pvMeta').innerHTML=[rows.length&&val(r,'batch')?'Batch '+val(r,'batch'):'',rows.length?val(r,'dept'):''].filter(Boolean).join('<br>');
+  $('pvId').innerHTML=$('evDate').value+', '+$('evVenue').value+'<br>Pass ID <b>'+passId(i)+'</b>';
+  const q=qrMatrix(passId(i)+'|'+(rows.length?val(r,'name'):''));
+  $('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});
+}
+['evDate','evVenue','idPre','band'].forEach(id=>$(id).addEventListener('input',preview));
+
+function readFile(f){
+  if(!f)return;
+  const ext=f.name.split('.').pop().toLowerCase();
+  if(ext==='csv'){Papa.parse(f,{header:true,skipEmptyLines:true,complete:r=>load(r.data)})}
+  else{const rd=new FileReader();rd.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array'});load(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}))}catch(x){msg('Could not read this Excel file. Try saving it as CSV.')}};rd.readAsArrayBuffer(f)}
+}
+const drop=$('drop'),file=$('file');
+drop.onclick=()=>file.click();
+drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')file.click()};
+file.onchange=()=>readFile(file.files[0]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};
+drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');readFile(e.dataTransfer.files[0])};
+
+$('sample').onclick=()=>{
+  const csv='Name,Batch,Department,Email\nAarav Sharma,2015,Computer Science,aarav@example.com\nRiya Bisht,2018,Design,riya@example.com\nKaran Negi,2012,Mechanical,karan@example.com\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='alumni-sample.csv';a.click();
+};
+
+function rgb(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
+
+const LOGO=document.querySelector('#pv .top img').src;
+$('gen').onclick=()=>{
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=35,H=45,G=3,C=5,R=6,x0=(210-C*W-(C-1)*G)/2,y0=(297-R*H-(R-1)*G)/2,acc=rgb($('band').value);
+  rows.forEach((r,i)=>{
+    const k=i%(C*R);if(i>0&&k===0)doc.addPage();
+    const x=x0+(k%C)*(W+G),y=y0+Math.floor(k/C)*(H+G),id=passId(i),name=val(r,'name');
+    doc.setFillColor(0,0,0);doc.roundedRect(x,y,W,11,1.5,1.5,'F');doc.rect(x,y+5,W,6,'F');
+    doc.addImage(LOGO,'PNG',x+3.5,y+2,W-7,(W-7)*88/351);
+    doc.setFillColor(...acc);doc.rect(x,y+11,W,1,'F');
+    doc.setTextColor(120);doc.setFont('helvetica','normal');doc.setFontSize(4);doc.setCharSpace(.5);
+    doc.text('ALUMNI PASS',x+2.5,y+15.5);doc.setCharSpace(0);
+    doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(8);
+    const nl=doc.splitTextToSize(name||'-',W-5).slice(0,2);
+    doc.text(nl,x+2.5,y+19.5,{lineHeightFactor:1.15});
+    doc.setFont('helvetica','normal');doc.setTextColor(50);
+    const b=val(r,'batch'),d=val(r,'dept');let my=y+19.5+(nl.length-1)*3.3+3.6;
+    if(b){doc.setFontSize(5.5);doc.text('Batch '+b,x+2.5,my);my+=2.6}
+    if(d){doc.setFontSize(4.8);doc.text(doc.splitTextToSize(d,16.5).slice(0,2),x+2.5,my,{lineHeightFactor:1.2})}
+    const q=qrMatrix(id+'|'+name+'|'+val(r,'mail')),n=q.getModuleCount(),qs=13/n,qx=x+W-2.5-13,qy=y+H-2.5-13;
+    doc.setFillColor(0,0,0);
+    for(let a=0;a<n;a++)for(let c=0;c<n;c++)if(q.isDark(a,c))doc.rect(qx+c*qs,qy+a*qs,qs+.02,qs+.02,'F');
+    doc.setFontSize(3.8);doc.setTextColor(90);
+    doc.text(doc.splitTextToSize($('evDate').value+', '+$('evVenue').value,16.5).slice(0,3),x+2.5,y+35.8,{lineHeightFactor:1.2});
+    doc.setFont('helvetica','bold');doc.setFontSize(5);doc.setTextColor(0);doc.text(id,x+2.5,y+H-3);
+    doc.setDrawColor(170);doc.setLineWidth(.15);doc.setLineDashPattern([1,1],0);doc.roundedRect(x,y,W,H,1.5,1.5);doc.setLineDashPattern([],0);
+  });
+  doc.save('graphians-passes.pdf');
+  $('msg2').textContent=rows.length+' passes saved on '+Math.ceil(rows.length/30)+' pages. Cut along the dotted lines.';
+};
+preview();
+</script>
+</body>
+</html>
